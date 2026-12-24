@@ -14,14 +14,20 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
 h1{font-size:clamp(20px,8vmin,44px);color:var(--yellow);text-shadow:4px 4px 0 var(--red);margin:0;text-align:center;line-height:1.5}
 button{font-family:var(--font);color:var(--ink);background:var(--yellow);border:4px solid var(--ink);box-shadow:inset -4px -4px 0 #c99500,0 0 0 2px var(--paper);cursor:pointer;touch-action:none}
 button:active,button.on{transform:translateY(3px);filter:brightness(.85)}
-.big{font-size:16px;padding:16px;width:min(260px,80vw)}
+.big{font-size:12px;padding:12px;width:min(260px,80vw)}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#menu{gap:12px}
+#top{position:absolute;right:12px;top:56px;display:flex;gap:8px}
+#top button{font-size:7px;padding:9px}
+[dir=rtl]{text-align:right}
+@media (hover:hover) and (pointer:fine){#joy{display:none}}
 .panel{background:var(--ink);border:4px solid var(--paper);padding:14px;font-size:10px;line-height:1.9;width:min(440px,100%)}
 #controls{gap:8px}
 #controls .panel{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(560px,100%);font-size:8px}
 .panel h2{font-size:11px;color:var(--yellow);margin:6px 0}
 .pad{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:grid;gap:10px}
 #acts{right:max(12px,env(safe-area-inset-right,0px));grid-template-columns:repeat(2,var(--b))}
-.pad button{width:var(--b);height:var(--b);font-size:9px;line-height:1.5;padding:2px;--b:clamp(58px,17vmin,78px)}
+.pad button{width:var(--b);height:var(--b);font-size:7px;line-height:1.6;padding:2px;--b:clamp(58px,17vmin,78px)}
 .pad{--b:clamp(58px,17vmin,78px)}
 #joy{position:absolute;left:max(20px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));width:128px;height:128px;border-radius:50%;background:rgba(27,22,48,.65);border:4px solid var(--paper);touch-action:none}
 #knob{position:absolute;left:32px;top:32px;width:56px;height:56px;border-radius:50%;background:var(--yellow);border:4px solid var(--ink);box-shadow:inset -5px -5px 0 #c99500;pointer-events:none}
@@ -32,15 +38,14 @@ button.cool{filter:grayscale(.9) brightness(.7)}
 </style>
 <div id="stage">
 <canvas id="c"></canvas>
-<div class="screen" id="menu"><h1>SUPER CAT<br>CITY</h1><button class="big" id="play">PLAY</button><button class="big" id="ctrl">CONTROLS</button></div>
-<div class="screen" id="controls" hidden><div class="panel">
-<div><h2>MOBILE</h2>JOYSTICK move<br>PUNCH hit<br>JUMP super jump<br>FURY super fast punches<br>SPEED 6 sec super speed<br>TALK trash talk back
-</div><div><h2>PC (COMING SOON)</h2>A / D move<br>J punch, K fury<br>SPACE super jump<br>SHIFT speed<br>E talk
-</div></div><button class="big" id="back">BACK</button></div>
+<div class="screen" id="menu"><h1>SUPER CAT<br>CITY</h1><button class="big" id="play"></button><button class="big" id="ctrl"></button>
+<div class="row"><button class="big" data-do="cat"></button><button class="big" data-do="lang"></button></div></div>
+<div class="screen" id="controls" hidden><div class="panel" id="help"></div><button class="big" id="back"></button></div>
 <div id="hud" hidden>
 <div id="joy" aria-label="Move joystick"><div id="knob"></div></div>
-<div class="pad" id="acts"><button id="fury">FURY</button><button id="speed">SPEED</button><button id="jump">JUMP</button><button id="punch">PUNCH</button></div>
-<button id="talk" hidden>TALK BACK</button>
+<div class="pad" id="acts"><button id="fury"></button><button id="speed"></button><button id="jump"></button><button id="punch"></button></div>
+<div id="top"><button data-do="cat"></button><button data-do="lang"></button></div>
+<button id="talk" hidden></button>
 <div id="chat" class="panel" hidden></div>
 </div>
 </div>
@@ -49,15 +54,97 @@ button.cool{filter:grayscale(.9) brightness(.7)}
 const $=id=>document.getElementById(id), cv=$('c'), g=cv.getContext('2d');
 let W=320,H=180,G=125;
 const WORLD=1200;
-/* always landscape: if the phone is upright, turn the whole game sideways */
-function resize(){const st=$('stage'),up=innerHeight>innerWidth,w=up?innerHeight:innerWidth,h=up?innerWidth:innerHeight;
-st.style.width=w+'px';st.style.height=h+'px';st.style.transform=up?'translateX('+innerWidth+'px) rotate(90deg)':'none';
+/* phones are always landscape: if held upright, turn the game sideways */
+const touch=matchMedia('(pointer:coarse)').matches;let turned=false;
+function resize(){const st=$('stage');turned=touch&&innerHeight>innerWidth;const w=turned?innerHeight:innerWidth,h=turned?innerWidth:innerHeight;
+st.style.width=w+'px';st.style.height=h+'px';st.style.transform=turned?'translateX('+innerWidth+'px) rotate(90deg)':'none';
 const s=Math.max(1,Math.round(Math.min(w,h)/180));W=cv.width=Math.round(w/s);H=cv.height=Math.round(h/s);G=Math.round(H-Math.max(62,H*.3));g.imageSmoothingEnabled=false}
 addEventListener('resize',resize);resize();
+/* ---------- languages: English, French, Spanish, Arabic, Portuguese ---------- */
+let lang=0,cat=0; /* cat 0 = yellow, 1 = purple */
+const D={
+name:['ENGLISH','FRANÇAIS','ESPAÑOL','العربية','PORTUGUÊS'],
+play:['PLAY','JOUER','JUGAR','العب','JOGAR'],
+controls:['CONTROLS','COMMANDES','CONTROLES','التحكم','CONTROLES'],
+change:['CHANGE CAT','CHANGER CHAT','CAMBIAR GATO','غيّر القط','TROCAR GATO'],
+back:['BACK','RETOUR','VOLVER','رجوع','VOLTAR'],
+punch:['PUNCH','FRAPPE','GOLPE','لكمة','SOCO'],
+bat:['BAT','BATTE','BATE','مضرب','TACO'],
+jump:['JUMP','SAUT','SALTO','قفز','PULO'],
+fury:['FURY','FURIE','FURIA','غضب','FÚRIA'],
+combo:['COMBO','COMBO','COMBO','كومبو','COMBO'],
+speed:['SPEED','TURBO','TURBO','سرعة','TURBO'],
+tornado:['TORNADO','TORNADE','TORNADO','إعصار','TORNADO'],
+on:['ON','ACTIF','ACTIVO','مفعّل','ATIVO'],
+talk:['TALK BACK','RÉPONDRE','RESPONDER','رد عليه','RESPONDER'],
+mobile:['MOBILE','MOBILE','MÓVIL','الهاتف','CELULAR'],
+move:['Joystick: move','Joystick : bouger','Joystick: mover','عصا التحكم: تحرك','Joystick: mover'],
+btns:['Buttons: powers','Boutons : pouvoirs','Botones: poderes','الأزرار: القوى','Botões: poderes'],
+fwd:['↑ forward, ↓ back','↑ avancer, ↓ reculer','↑ avanzar, ↓ retroceder','↑ للأمام، ↓ للخلف','↑ avançar, ↓ recuar'],
+kp:['P: punch / bat','P : frappe / batte','P: golpe / bate','P: لكمة / مضرب','P: soco / taco'],
+kf:['F: fury / combo','F : furie / combo','F: furia / combo','F: غضب / كومبو','F: fúria / combo'],
+ks:['S: speed / tornado','S : turbo / tornade','S: turbo / tornado','S: سرعة / إعصار','S: turbo / tornado'],
+kj:['SPACE: super jump','ESPACE : super saut','ESPACIO: supersalto','المسافة: قفزة خارقة','ESPAÇO: super pulo'],
+kt:['T: talk, then 1 2 3','T : répondre, puis 1 2 3','T: responder, luego 1 2 3','T: الرد ثم 1 2 3','T: responder, depois 1 2 3'],
+loading:['LOADING','CHARGEMENT','CARGANDO','جار التحميل','CARREGANDO'],
+paused:['PAUSED...','PAUSE...','PAUSA...','توقف...','PAUSA...'],
+stopped:['STOPPED','STOPPÉS','DETENIDOS','تم إيقافها','DETIDOS'],
+sspeed:['SUPER SPEED','SUPER VITESSE','SUPERVELOCIDAD','سرعة خارقة','SUPERVELOCIDADE'],
+crime:['CRIME','CRIME','CRIMEN','جريمة','CRIME'],
+ally:['ALLY','ALLIÉ','ALIADO','حليف','ALIADO'],
+ego:['EGO','EGO','EGO','الغرور','EGO'],
+punchNow:['PUNCH!','FRAPPE !','¡PEGA!','اضرب!','BATA!'],
+hero:['HERO ON DUTY','HÉROS EN SERVICE','HÉROE DE GUARDIA','البطل مستعد','HERÓI DE PLANTÃO'],
+wait:['Wait for crime...','Attends un crime...','Espera un crimen...','انتظر الجريمة...','Espere um crime...'],
+cTeam:['CRIME: TEAMERS','CRIME : TEAMERS','CRIMEN: DÚO','جريمة: ثنائي','CRIME: DUPLA'],
+beat2:['Beat both of them!','Bats-les tous les deux !','¡Vence a los dos!','اهزم الاثنين!','Vença os dois!'],
+twov1:['2 vs 1 lol','2 contre 1 mdr','2 contra 1 jaja','اثنان ضد واحد ههه','2 contra 1 kkk'],
+cTox:['CRIME: TOXIC','CRIME : TOXIQUE','CRIMEN: TÓXICO','جريمة: شخص مؤذ','CRIME: TÓXICO'],
+goNear:['Go near him, talk back','Approche-toi et réponds','Acércate y responde','اقترب ورد عليه','Chegue perto e responda'],
+cVil:['CRIME: VILLAIN','CRIME : MÉCHANT','CRIMEN: VILLANO','جريمة: شرير','CRIME: VILÃO'],
+fight:['Fight Dr. Grumble!','Combats Dr. Grumble !','¡Lucha con Dr. Grumble!','قاتل الدكتور غرامبل!','Lute com Dr. Grumble!'],
+mine:['This city is MINE!','Cette ville est à MOI !','¡La ciudad es MÍA!','هذه المدينة لي!','Esta cidade é MINHA!'],
+third:['THIRD PARTY!','UN INTRUS !','¡UN TERCERO!','طرف ثالث!','UM TERCEIRO!'],
+team:['Team up with Grumble','Allie-toi à Grumble','Únete a Grumble','تعاون مع غرامبل','Junte-se a Grumble'],
+who:["Who's that?! I don't know him!",'C’est qui ? Connais pas !','¿Quién es? ¡No lo conozco!','من هذا؟ لا أعرفه!','Quem é? Não conheço!'],
+both:['I take BOTH of you!','Je vous prends tous les DEUX !','¡Puedo con los DOS!','سأهزمكما معا!','Encaro os DOIS!'],
+stop:['CRIME STOPPED','CRIME STOPPÉ','CRIMEN DETENIDO','تم إيقاف الجريمة','CRIME IMPEDIDO'],
+teamDown:['Teamers defeated!','Duo vaincu !','¡Dúo vencido!','هُزم الثنائي!','Dupla derrotada!'],
+toxDown:['TOXIC DEFEATED','TOXIQUE VAINCU','TÓXICO VENCIDO','هُزم المؤذي','TÓXICO DERROTADO'],
+safe:['Chat is safe again','Le chat est tranquille','El chat está a salvo','الدردشة آمنة','O chat está seguro'],
+win:['YOU WIN!','GAGNÉ !','¡GANASTE!','فزت!','VOCÊ VENCEU!'],
+friend:['New friend: Grumble','Nouvel ami : Grumble','Nuevo amigo: Grumble','صديق جديد: غرامبل','Novo amigo: Grumble'],
+bye:['Friends! Bye!','Amis ! Salut !','¡Amigos! ¡Adiós!','أصدقاء! وداعا!','Amigos! Tchau!'],
+yay:['Friends!','Amis !','¡Amigos!','أصدقاء!','Amigos!'],
+nostop:["Punches can't stop my mouth!",'Tes coups ne me font pas taire !','¡Los golpes no me callan!','اللكمات لن تسكتني!','Socos não me calam!'],
+fainted:['HE FAINTED!','IL EST K.O. !','¡SE DESMAYÓ!','أغمي عليه!','ELE DESMAIOU!'],
+now:['Now hit him','Frappe-le maintenant','Ahora golpéalo','اضربه الآن','Agora bata nele'],
+ouch:['OUCH! That hurt!','AÏE ! Ça fait mal !','¡AY! ¡Eso dolió!','آي! هذا مؤلم!','AI! Essa doeu!'],
+grr:['Grr... whatever','Grr... bref','Grr... lo que sea','غرر... لا يهم','Grr... tanto faz'],
+ow:['Ow!','Aïe !','¡Ay!','آي!','Ai!'],
+life:['Ow... one of my 9 lives','Aïe... une de mes 9 vies','Ay... una de mis 7 vidas','آي... واحدة من أرواحي','Ai... uma das minhas 7 vidas'],
+him:['Him','Lui','Él','هو','Ele'],
+i1:["You're so bad, even bots beat you",'Même les bots te battent','Hasta los bots te ganan','حتى الروبوتات تهزمك','Até os bots te vencem'],
+i2:['Nice cape. Did your grandma sew it?','Jolie cape. Cousue par mamie ?','Linda capa. ¿La cosió tu abuela?','عباءة لطيفة. هل خاطتها جدتك؟','Bela capa. Foi a vovó que fez?'],
+i3:['Go lick your paw, noob','Va lécher ta patte, noob','Ve a lamerte la pata, novato','اذهب والعق كفك يا مبتدئ','Vá lamber a pata, novato'],
+i4:["I've seen faster snails",'J’ai vu des escargots plus rapides','He visto caracoles más rápidos','رأيت حلزونا أسرع منك','Já vi lesmas mais rápidas'],
+i5:['You punch like a wet sock','Tu tapes comme une chaussette','Pegas como un calcetín mojado','لكمتك مثل جورب مبلل','Seu soco é de meia molhada'],
+i6:['Hat too big, skill too small','Gros chapeau, petit talent','Mucho gorro y poco talento','قبعة كبيرة ومهارة صغيرة','Muito chapéu, pouco talento'],
+c1:['At least my hat has more style than you','Mon chapeau a plus de style que toi','Mi gorro tiene más estilo que tú','قبعتي أكثر أناقة منك','Meu chapéu tem mais estilo que você'],
+c2:['You talk so much your keyboard filed a complaint','Ton clavier a porté plainte','Tu teclado ya puso una queja','لوحة مفاتيحك اشتكت منك','Seu teclado já fez queixa'],
+c3:["I'd explain it, but you'd lag",'Je t’expliquerais, mais tu lagues','Te lo explicaría, pero tienes lag','سأشرح لك لكنك بطيء','Eu explicaria, mas você trava'],
+c4:['My tail has more friends than you','Ma queue a plus d’amis que toi','Mi cola tiene más amigos que tú','ذيلي لديه أصدقاء أكثر منك','Meu rabo tem mais amigos que você'],
+c5:['Even your echo left the chat','Même ton écho a quitté le chat','Hasta tu eco se fue del chat','حتى صداك غادر الدردشة','Até seu eco saiu do chat'],
+c6:["You're the tutorial level of villains",'Tu es le méchant du tutoriel','Eres el villano del tutorial','أنت شرير مرحلة التدريب','Você é o vilão do tutorial'],
+c7:['Say that again after you touch grass','Va prendre l’air et reviens','Sal a tomar aire y vuelve','اخرج قليلا ثم عد','Vá tomar um ar e volte'],
+c8:['Nine lives, and none wasted on you','Neuf vies, aucune à perdre avec toi','Muchas vidas, ninguna para ti','تسع أرواح ولا واحدة لك','Muitas vidas, nenhuma pra você']};
+const tr=k=>D[k]?D[k][lang]:k, AR=()=>lang===3;
+/* Arabic letters need a bigger size to stay readable */
+function font(size){g.font=(AR()?size+3:size)+"px 'Press Start 2P',sans-serif";g.direction=AR()?'rtl':'ltr'}
 const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)};
 const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.random()*a.length|0], clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function text(t,x,y,c='#fff6d8',size=8){g.font=size+"px 'Press Start 2P',monospace";g.textAlign='center';g.fillStyle='#1b1630';g.fillText(t,Math.round(x)+1,Math.round(y)+1);g.fillStyle=c;g.fillText(t,Math.round(x),Math.round(y))}
-function wrap(t,max){const out=[''];for(const w of t.split(' ')){const l=out[out.length-1];if((l+' '+w).trim().length>max)out.push(w);else out[out.length-1]=(l+' '+w).trim()}return out}
+function text(t,x,y,c='#fff6d8',size=8){font(size);g.textAlign='center';g.fillStyle='#1b1630';g.fillText(t,Math.round(x)+1,Math.round(y)+1);g.fillStyle=c;g.fillText(t,Math.round(x),Math.round(y))}
+function wrap(t,max){const out=[''];for(const w of t.split(' ')){const l=out[out.length-1];if(l&&(l+' '+w).length>max)out.push(w);else out[out.length-1]=(l+' '+w).trim()}return out}
 
 /* ---------- sprites ---------- */
 const PAL={k:'#111111',o:'#6b4014',w:'#ffffff',y:'#fbe34b',d:'#d9b92e',p:'#f4bdf8'};
@@ -82,6 +169,12 @@ const CAT=[
 "....kwpyyyypwk....",
 "....kwppyyppwk....",
 "....kwppppppwk...."];
+const YELLOW={y:PAL.y,d:PAL.d,rows:CAT.slice(8,12)};
+const PURPLE={y:'#a020f0',d:'#7614b8',rows:[
+"..kookkwwwwkkook..",
+"..kokwwkwwkwwkok..",
+"..kokwwkwwkwwkok..",
+"..koowkkwwkkwook.."]};
 function drawCat(x,y,face,t,moving,punch,alpha=1){
   g.save();g.globalAlpha=alpha;g.translate(Math.round(x),Math.round(y));g.scale(face,1);
   const flap=moving?Math.sin(t*22)*2:Math.sin(t*3);
@@ -90,7 +183,10 @@ function drawCat(x,y,face,t,moving,punch,alpha=1){
   const s=moving?Math.round(Math.sin(t*20)*2):0;
   R(-4+s,-3,3,3,PAL.o);R(1-s,-3,3,3,PAL.o);
   R(-7,-8,2,2,PAL.w);R(-7,-6,2,2,PAL.o);
-  if(punch){R(4,-7,6,2,PAL.w);R(10,-8,4,4,PAL.o)}else{R(5,-8,2,2,PAL.w);R(5,-6,2,2,PAL.o)}
+  if(cat===1){ /* white bat */
+    if(punch){R(4,-7,6,2,PAL.w);R(9,-8,4,4,PAL.o);R(12,-8,4,4,PAL.k);R(13,-7,3,2,PAL.w);R(15,-10,11,8,PAL.k);R(16,-9,9,6,PAL.w)}
+    else{R(6,-20,5,14,PAL.k);R(7,-19,3,13,PAL.w);R(5,-8,2,2,PAL.w);R(6,-7,4,3,PAL.o)}
+  }else if(punch){R(4,-7,6,2,PAL.w);R(10,-8,4,4,PAL.o)}else{R(5,-8,2,2,PAL.w);R(5,-6,2,2,PAL.o)}
   g.restore();
 }
 function drawPerson(p,t){
@@ -113,12 +209,12 @@ const person=o=>Object.assign({x:0,y:0,face:1,seed:rnd(0,9),skin:pick(SKINS),hai
 
 /* ---------- state ---------- */
 let mode='menu',T=0,loadStart=0,cam=0,P,civs,foes,crime,nextCrime,bag=[],solved=0,buddy=null,fx=[],bubbles=[],banner=null,chatting=false;
-const input={x:0};
+const input={x:0},keys={up:false,down:false};let combo=null;
 function start(){
   P={x:WORLD/2,y:0,vy:0,face:1,hp:6,inv:0,punch:0,cd:0,fury:0,furyCd:0,speed:0,speedCd:0,ko:0,air:false,moving:false,trail:[]};
   civs=Array.from({length:8},()=>person({x:rnd(40,WORLD-40),dir:pick([-1,1]),v:rnd(12,24)}));
-  foes=[];crime=null;nextCrime=rnd(4,7);bag=[];solved=0;buddy=null;fx=[];bubbles=[];chatting=false;
-  banner={t:3,a:'HERO ON DUTY',b:'Wait for crime...'};
+  foes=[];combo=null;crime=null;nextCrime=rnd(4,7);bag=[];solved=0;buddy=null;fx=[];bubbles=[];chatting=false;
+  banner={t:3,a:'hero',b:'wait'};
   mode='play';$('hud').hidden=false;
 }
 const say=(who,msg,dur=2.2)=>{bubbles=bubbles.filter(b=>b.who!==who);bubbles.push({who,msg,t:dur})};
@@ -131,45 +227,50 @@ function newCrime(){
   const type=bag.pop(),x=spawnX();crime={type,x,phase:1};
   if(type==='teamer'){
     foes=[foe({kind:'teamer',x:x-14,hp:6,shirt:'#ef4b5c',mask:'#1b1630'}),foe({kind:'teamer',x:x+14,hp:6,shirt:'#ef4b5c',mask:'#1b1630'})];
-    banner={t:3,a:'CRIME: TEAMERS',b:'Beat both of them!'};say(foes[0],'2 vs 1 lol');
+    banner={t:3,a:'cTeam',b:'beat2'};say(foes[0],'twov1');
   }else if(type==='toxic'){
     foes=[foe({kind:'toxic',x,hp:1,ego:100,shirt:'#7bd12f',hair:'#ef4b5c',talk:0})];
-    banner={t:3,a:'CRIME: TOXIC',b:'Go near him, talk back'};
+    banner={t:3,a:'cTox',b:'goNear'};
   }else{
     foes=[foe({kind:'villain',x,hp:16,big:true,shirt:'#6a2c91',pants:'#1b1630',cape:'#ef4b5c',mask:'#1b1630',horns:'#ef4b5c'})];
-    banner={t:3,a:'CRIME: VILLAIN',b:'Fight Dr. Grumble!'};say(foes[0],'This city is MINE!');
+    banner={t:3,a:'cVil',b:'fight'};say(foes[0],'mine');
   }
 }
 function endCrime(msg,sub){crime=null;foes=[];solved++;P.hp=6;nextCrime=rnd(6,13);banner={t:3.5,a:msg,b:sub};bubbles=bubbles.filter(b=>b.who===buddy)}
 function thirdParty(){
   const v=foes[0];crime.phase=2;v.ally=true;v.wind=0;
   const r=foe({kind:'rival',x:clamp(v.x+pick([-1,1])*80,40,WORLD-40),y:-G,vy:0,hp:24,v:42,big:true,shirt:'#14746f',skin:'#b9c6ff',hair:'#fff',cape:'#1b1630',horns:'#4cc9f0'});
-  foes.push(r);banner={t:3.5,a:'THIRD PARTY!',b:'Team up with Grumble'};
-  say(v,"Who's that?! I don't know him!",3);say(r,'I take BOTH of you!',3);
+  foes.push(r);banner={t:3.5,a:'third',b:'team'};
+  say(v,'who',3);say(r,'both',3);
 }
-const INSULTS=["You're so bad, even bots beat you","Nice cape. Did your grandma sew it?","Go lick your paw, noob","I've seen faster snails","You punch like a wet sock","Hat too big, skill too small"];
-const COMEBACKS=["At least my hat has more style than you","You talk so much your keyboard filed a complaint","I'd explain it, but you'd lag","My tail has more friends than you","Even your echo left the chat","You're the tutorial level of villains","Say that again after you touch grass","Nine lives, and none wasted on you"];
+const INSULTS=['i1','i2','i3','i4','i5','i6'], COMEBACKS=['c1','c2','c3','c4','c5','c6','c7','c8'];
+let talkState=null;
 function openChat(){
-  const f=foes.find(f=>f.kind==='toxic');if(!f||chatting)return;
+  const f=foes.find(f=>f.kind==='toxic'&&!f.ko);if(!f||chatting)return;
   chatting=true;resetJoy();
-  const box=$('chat');box.hidden=false;box.innerHTML='';
-  const insult=pick(INSULTS);say(f,insult,99);
-  const h=document.createElement('h2');h.textContent='Him: "'+insult+'"';box.append(h);
-  const opts=[...COMEBACKS].sort(()=>Math.random()-.5).slice(0,3),best=Math.random()*3|0;
-  opts.forEach((o,i)=>{const b=document.createElement('button');b.textContent=o;
-    b.addEventListener('click',()=>{
-      box.hidden=true;chatting=false;const hit=i===best?45:28;f.ego=Math.max(0,f.ego-hit);say(P,o,2);
-      if(f.ego<=0){f.ko=true;say(f,'...x_x',99);banner={t:3,a:'HE FAINTED!',b:'Now PUNCH him'}}
-      else say(f,i===best?'OUCH! That hurt!':'Grr... whatever',2);
-    });box.append(b)});
+  talkState={f,insult:pick(INSULTS),opts:[...COMEBACKS].sort(()=>Math.random()-.5).slice(0,3),best:Math.random()*3|0};
+  say(f,talkState.insult,99);renderChat();
+}
+function renderChat(){
+  const box=$('chat');box.hidden=false;box.innerHTML='';box.dir=AR()?'rtl':'ltr';
+  const h=document.createElement('h2');h.textContent=tr('him')+': "'+tr(talkState.insult)+'"';box.append(h);
+  talkState.opts.forEach((o,i)=>{const b=document.createElement('button');b.textContent=tr(o);
+    b.addEventListener('click',()=>answer(i));box.append(b)});
+}
+function answer(i){
+  if(!chatting||!talkState.opts[i])return;
+  const {f,opts,best}=talkState;$('chat').hidden=true;chatting=false;
+  f.ego=Math.max(0,f.ego-(i===best?45:28));say(P,opts[i],2);
+  if(f.ego<=0){f.ko=true;say(f,'...x_x',99);banner={t:3,a:'fainted',b:'now'}}
+  else say(f,i===best?'ouch':'grr',2);
 }
 
 /* ---------- combat ---------- */
 function hitFoe(f,dmg,dir){
   if(f.ally)return;
   if(f.kind==='toxic'){
-    if(f.ko){fx.push({x:f.x,y:-6,t:.5,kind:'boom'});endCrime('TOXIC DEFEATED','Chat is safe again')}
-    else say(f,"Punches can't stop my mouth!",1.5);
+    if(f.ko){fx.push({x:f.x,y:-6,t:.5,kind:'boom'});endCrime('toxDown','safe')}
+    else say(f,'nostop',1.5);
     return;
   }
   f.hp-=dmg;f.stun=.18;f.wind=0;f.x=clamp(f.x+dir*3*Math.min(1,dmg),20,WORLD-20);
@@ -177,19 +278,47 @@ function hitFoe(f,dmg,dir){
   if(f.kind==='villain'&&crime.phase===1&&f.hp<=8){thirdParty();return}
   if(f.hp<=0){
     foes=foes.filter(o=>o!==f);fx.push({x:f.x,y:-8,t:.5,kind:'boom'});
-    if(crime.type==='teamer'&&!foes.length)endCrime('CRIME STOPPED','Teamers defeated!');
-    if(f.kind==='rival'){const v=foes.find(o=>o.ally);buddy=v;v.ko=false;v.leave=3.5;endCrime('YOU WIN!','New friend: Grumble');say(v,'Friends! Bye!',3);say(P,'Friends!',2.5)}
+    if(crime.type==='teamer'&&!foes.length)endCrime('stop','teamDown');
+    if(f.kind==='rival'){const v=foes.find(o=>o.ally);buddy=v;v.ko=false;v.leave=3.5;endCrime('win','friend');say(v,'bye',3);say(P,'yay',2.5)}
   }
 }
 function doPunch(){
-  if(P.cd>0||P.ko>0||chatting)return;
-  const fury=P.fury>0;P.cd=fury?.07:.3;P.punch=fury?.05:.14;
-  for(const f of [...foes]){const dx=(f.x-P.x)*P.face;if(dx>-6&&dx<(fury?30:24)&&Math.abs(f.y-P.y)<24){hitFoe(f,fury?.5:1,P.face);if(!crime)break}}
+  if(mode!=='play'||P.cd>0||P.ko>0||chatting||combo)return;
+  const fury=cat===0&&P.fury>0, bat=cat===1;
+  P.cd=fury?.07:bat?.4:.3;P.punch=fury?.05:bat?.18:.14;
+  const reach=bat?36:fury?30:24, dmg=fury?.5:bat?1.5:1;
+  for(const f of [...foes]){const dx=(f.x-P.x)*P.face;if(dx>-6&&dx<reach&&Math.abs(f.y-P.y)<24){hitFoe(f,dmg,P.face);if(!crime)break}}
 }
+function doJump(){if(mode==='play'&&P.y>=0&&P.ko<=0&&!chatting&&!combo){P.vy=-320;P.y=-1;P.air=true}}
+/* power 1: yellow = fury punches, purple = bat combo */
+function power1(){
+  if(mode!=='play'||P.furyCd>0||P.ko>0||chatting||combo)return;
+  if(cat===0){P.fury=3;P.furyCd=9;return}
+  const near=foes.filter(f=>!f.ally&&f.kind!=='toxic'&&f.y>=0&&Math.abs(f.x-P.x)<70).sort((a,b)=>Math.abs(a.x-P.x)-Math.abs(b.x-P.x))[0];
+  if(!near)return;
+  P.face=near.x<P.x?-1:1;P.x=near.x-P.face*18;P.furyCd=7;P.punch=.2;
+  combo={f:near,t:0,step:0};hitFoe(near,2,P.face);
+}
+function endCombo(){if(!combo)return;combo.f.y=0;combo=null;P.y=0;P.vy=0;P.air=false}
+function runCombo(dt){
+  const f=combo.f;combo.t+=dt;const t=combo.t;
+  if(!foes.includes(f)||f.ally){endCombo();return}
+  P.inv=Math.max(P.inv,.3);f.wind=0;
+  if(t<.3){f.y=-60*(t/.3);P.y=0}            /* enemy flies up */
+  else if(t<.6){f.y=-60;P.y=-60*((t-.3)/.3)} /* cat follows him */
+  else if(combo.step===0){f.y=-60;P.y=-60;P.punch=.25;combo.step=1}
+  else if(t<.9){const k=(t-.65)/.2;f.y=Math.min(0,-60+60*Math.max(0,k));P.y=-60+30*Math.max(0,k)}
+  else{ /* slam into the ground */
+    f.y=0;fx.push({x:f.x,y:0,t:.3,kind:'wave'},{x:f.x,y:-6,t:.5,kind:'boom'});
+    combo=null;P.y=-30;P.vy=0;P.air=true;hitFoe(f,4,P.face);
+  }
+}
+/* power 2: yellow = super speed, purple = giant tornado */
+function power2(){if(mode==='play'&&P.speedCd<=0&&P.ko<=0&&!chatting&&!combo){P.speed=6;P.speedCd=14}}
 function hurt(){
   if(P.inv>0||P.ko>0)return;P.hp--;P.inv=1;
   fx.push({x:P.x,y:P.y-12,t:.2,kind:'hit'});
-  if(P.hp<=0){P.ko=2.5;say(P,'Ow... one of my 9 lives',2.5)}
+  if(P.hp<=0){P.ko=2.5;say(P,'life',2.5)}
 }
 
 /* ---------- update ---------- */
@@ -199,14 +328,19 @@ function update(dt){
   bubbles=bubbles.filter(b=>(b.t-=dt)>0);fx=fx.filter(f=>(f.t-=dt)>0);
   for(const k of ['inv','punch','cd','fury','furyCd','speed','speedCd'])P[k]=Math.max(0,P[k]-dt);
   if(P.ko>0){P.ko-=dt;if(P.ko<=0){P.hp=6;P.inv=2}}
-  const push=P.ko>0?0:input.x, dir=Math.sign(push);
+  const move=clamp(input.x+(keys.up?1:0)-(keys.down?1:0),-1,1);
+  const push=P.ko>0||combo?0:move, dir=Math.sign(push);
   if(dir)P.face=dir;P.moving=!!dir;
   const sp=P.speed>0?430:75;
   P.x=clamp(P.x+push*sp*dt,10,WORLD-10);
-  P.vy+=600*dt;P.y+=P.vy*dt;
-  if(P.y>=0){if(P.air){P.air=false;fx.push({x:P.x,y:0,t:.3,kind:'wave'});for(const f of [...foes]){if(Math.abs(f.x-P.x)<34&&f.kind!=='toxic'){hitFoe(f,2,Math.sign(f.x-P.x)||1);if(!crime)break}}}P.y=0;P.vy=0}
+  if(!combo){P.vy+=600*dt;P.y+=P.vy*dt}
+  if(!combo&&P.y>=0){if(P.air){P.air=false;fx.push({x:P.x,y:0,t:.3,kind:'wave'});for(const f of [...foes]){if(Math.abs(f.x-P.x)<34&&f.kind!=='toxic'){hitFoe(f,2,Math.sign(f.x-P.x)||1);if(!crime)break}}}P.y=0;P.vy=0}
   if(P.fury>0)doPunch();
-  if(P.speed>0&&dir){P.trail.unshift({x:P.x,y:P.y,f:P.face});for(const f of [...foes]){if(f.kind!=='toxic'&&Math.abs(f.x-P.x)<12&&Math.abs(f.y-P.y)<20&&!(f.dash>T)){f.dash=T+.6;hitFoe(f,1,dir);if(!crime)break}}}else P.trail.pop();
+  if(combo)runCombo(dt);
+  if(cat===1&&P.speed>0){ /* tornado pulls enemies in and hurts them */
+    for(const f of [...foes]){if(f.ally||f.kind==='toxic'||Math.abs(f.x-P.x)>60)continue;f.x+=(P.x-f.x)*Math.min(1,dt*3);if(!(f.dash>T)){f.dash=T+.45;hitFoe(f,1,Math.sign(f.x-P.x)||1);if(!crime)break}}
+  }
+  if(cat===0&&P.speed>0&&dir){P.trail.unshift({x:P.x,y:P.y,f:P.face});for(const f of [...foes]){if(f.kind!=='toxic'&&Math.abs(f.x-P.x)<12&&Math.abs(f.y-P.y)<20&&!(f.dash>T)){f.dash=T+.6;hitFoe(f,1,dir);if(!crime)break}}}else P.trail.pop();
   P.trail.length=Math.min(P.trail.length,6);
 
   if(!crime){if((nextCrime-=dt)<=0)newCrime()}
@@ -222,6 +356,7 @@ function update(dt){
   for(const f of [...foes]){
     f.punch-=dt;f.moving=false;
     if(f.kind==='rival'&&f.y<0){f.vy+=500*dt;f.y=Math.min(0,f.y+f.vy*dt);continue}
+    if(combo&&combo.f===f)continue;
     if(f.stun>0){f.stun-=dt;continue}
     if(f.kind==='toxic'){f.face=P.x<f.x?-1:1;if(!f.ko&&(f.talk-=dt)<=0){f.talk=3.5;say(f,pick(INSULTS),3)}continue}
     let target=null;
@@ -240,7 +375,7 @@ function update(dt){
           if(t===P)hurt();
           else if(f.ally){hitFoe(t,1.5,f.face);if(!crime)return}
           else if(t.ally)t.stun=.6;
-          else{t.ko=true;t.down=2.5;say(t,'Ow!',1)}
+          else{t.ko=true;t.down=2.5;say(t,'ow',1)}
         }
       }
     }else if(Math.abs(d)>16){f.x+=Math.sign(d)*f.v*dt;f.moving=true}
@@ -271,11 +406,17 @@ function scene(off){
 }
 function bubble(b){
   const who=b.who,x=(who===P?P.x:who.x)-cam;if(x<-30||x>W+30)return;
-  const lines=wrap(b.msg,16),w=Math.max(...lines.map(l=>l.length))*6+8,h=lines.length*9+5;
+  const lines=wrap(tr(b.msg),18),lh=AR()?12:9;font(6);
+  const w=Math.ceil(Math.max(...lines.map(l=>g.measureText(l).width)))+8,h=lines.length*lh+5;
   const bx=clamp(x-w/2,2,W-w-2),by=Math.max(30,G+(who.y||0)-(who===P?28:36)-h);
   R(bx-1,by-1,w+2,h+2,PAL.k);R(bx,by,w,h,PAL.w);R(clamp(x,bx+4,bx+w-6),by+h,3,3,PAL.w);
-  g.font="6px 'Press Start 2P',monospace";g.textAlign='center';g.fillStyle=PAL.k;
-  lines.forEach((l,i)=>g.fillText(l,Math.round(bx+w/2),Math.round(by+10+i*9)));
+  g.textAlign='center';g.fillStyle=PAL.k;
+  lines.forEach((l,i)=>g.fillText(l,Math.round(bx+w/2),Math.round(by+lh+1+i*lh)));
+}
+function tornado(x,y){
+  g.globalAlpha=.6;
+  for(let i=0;i<16;i++){const w=10+i*4,o=Math.sin(T*18+i*.9)*4;R(x-w/2+o,y-i*4-4,w,3,i%2?'#d9b3ff':'#ffffff');R(x+Math.cos(T*14+i)*w/2,y-i*4-6,3,3,'#a020f0')}
+  g.globalAlpha=1;
 }
 function bar(x,y,w,v,c){R(x-1,y-1,w+2,5,PAL.k);R(x,y,Math.max(0,w*v),3,c)}
 function draw(){
@@ -284,26 +425,27 @@ function draw(){
   if(buddy&&!foes.includes(buddy)){drawPerson(buddy,T);text('♥',buddy.x-cam,G-36,'#ff8fa3')}
   for(const f of foes){
     drawPerson(f,T);const x=f.x-cam,top=G+f.y-(f.big?38:30);
-    if(f.ally)text('ALLY',x,top,'#2ec27e',6);
-    else if(f.kind==='toxic'){if(!f.ko){text('EGO',x,top-3,'#fff6d8',6);bar(x-12,top,24,f.ego/100,'#4cc9f0')}else text('PUNCH!',x,G-14,'#ffd21f',6)}
+    if(f.ally)text(tr('ally'),x,top,'#2ec27e',6);
+    else if(f.kind==='toxic'){if(!f.ko){text(tr('ego'),x,top-3,'#fff6d8',6);bar(x-12,top,24,f.ego/100,'#4cc9f0')}else text(tr('punchNow'),x,G-14,'#ffd21f',6)}
     else bar(x-12,top,24,f.hp/f.max,'#ef4b5c');
     if(f.wind>0)text('!',x,top-4,'#ffd21f');
   }
   P.trail.forEach((p,i)=>drawCat(p.x-cam,G+p.y,p.f,T,true,false,.45-i*.06));
   if(P.ko>0){R(P.x-cam-10,G-5,20,5,PAL.o);R(P.x-cam+8,G-8,8,8,PAL.o);R(P.x-cam+9,G-10,7,3,PAL.y)}
   else if(P.inv<=0||Math.floor(T*14)%2)drawCat(P.x-cam,G+P.y,P.face,T,P.moving,P.punch>0);
-  if(P.fury>0)for(let i=0;i<4;i++)R(P.x-cam+P.face*rnd(8,24)-2,G+P.y-rnd(2,14),4,3,pick(['#fff6d8','#ffd21f']));
+  if(cat===1&&P.speed>0)tornado(P.x-cam,G+P.y);
+  if(cat===0&&P.fury>0)for(let i=0;i<4;i++)R(P.x-cam+P.face*rnd(8,24)-2,G+P.y-rnd(2,14),4,3,pick(['#fff6d8','#ffd21f']));
   for(const f of fx){const x=f.x-cam,y=G+f.y;
     if(f.kind==='wave'){const r=(1-f.t/.3)*36;R(x-r,y-3,5,3,PAL.w);R(x+r-5,y-3,5,3,PAL.w)}
     else{const r=f.kind==='boom'?(1-f.t/.5)*22+4:6;for(let a=0;a<8;a++)R(x+Math.cos(a*.785)*r,y+Math.sin(a*.785)*r,3,3,a%2?'#ffd21f':'#fff6d8')}}
   bubbles.forEach(bubble);
   for(let i=0;i<6;i++){const x=8+i*10,c=i<P.hp?'#ef4b5c':'#554d70';R(x,8,3,3,c);R(x+4,8,3,3,c);R(x,10,7,2,c);R(x+1,12,5,1,c);R(x+2,13,3,1,c)}
-  g.font="6px 'Press Start 2P',monospace";g.textAlign='right';g.fillStyle='#fff6d8';g.fillText('STOPPED '+solved,W-8,14);
-  if(P.speed>0)text('SUPER SPEED '+Math.ceil(P.speed),W/2,26,'#4cc9f0',6);
-  if(banner){text(banner.a,W/2,42,'#ffd21f');text(banner.b,W/2,53,'#fff6d8',6)}
-  if(crime){const f=foes.find(f=>!f.ally);if(f){const x=f.x-cam;if(x<0||x>W)text(x<0?'◀ CRIME':'CRIME ▶',x<0?32:W-32,G-50,'#ef4b5c',6)}}
+  font(6);g.textAlign='right';g.fillStyle='#fff6d8';g.fillText(tr('stopped')+' '+solved,W-8,14);
+  if(P.speed>0)text(tr(cat?'tornado':'sspeed')+' '+Math.ceil(P.speed),W/2,26,'#4cc9f0',6);
+  if(banner){text(tr(banner.a),W/2,44,'#ffd21f');text(tr(banner.b),W/2,58,'#fff6d8',6)}
+  if(crime){const f=foes.find(f=>!f.ally);if(f){const x=f.x-cam;if(x<0||x>W)text(x<0?'◀ '+tr('crime'):tr('crime')+' ▶',x<0?32:W-32,G-50,'#ef4b5c',6)}}
 }
-function label(id,name,active,cd){const b=$(id),t=active>0?name+'\nON':cd>0?String(Math.ceil(cd)):name;if(b.innerText!==t)b.innerText=t;b.classList.toggle('cool',active<=0&&cd>0)}
+function label(id,name,active,cd){const b=$(id),t=active>0?name+'\n'+tr('on'):cd>0?String(Math.ceil(cd)):name;if(b.innerText!==t)b.innerText=t;b.classList.toggle('cool',active<=0&&cd>0)}
 
 let last=performance.now();
 function loop(now){
@@ -314,14 +456,14 @@ function loop(now){
     /* 0-7s fills to 70%, pauses 7-9s, finishes 9-10s */
     const v=t<7?t/7*.7:t<9?.7:Math.min(1,.7+(t-9)*.3), paused=t>=7&&t<9;
     R(0,0,W,H,PAL.k);const bw=Math.min(200,W-40),x=(W-bw)/2,y=H/2;
-    text(paused?'PAUSED...':'LOADING',W/2,y-34);
+    text(tr(paused?'paused':'loading'),W/2,y-34);
     R(x-3,y-3,bw+6,18,PAL.w);R(x,y,bw,12,PAL.k);R(x,y,bw*v,12,PAL.y);
     text(Math.floor(v*100)+'%',W/2,y+30,'#ffd21f');
     drawCat(x+bw*v,y-5,1,T,!paused,false);
     if(t>=10)start();
   }else{
     update(dt);draw();
-    label('fury','FURY',P.fury,P.furyCd);label('speed','SPEED',P.speed,P.speedCd);
+    label('fury',tr(cat?'combo':'fury'),cat?0:P.fury,P.furyCd);label('speed',tr(cat?'tornado':'speed'),P.speed,P.speedCd);
   }
   requestAnimationFrame(loop);
 }
@@ -337,7 +479,7 @@ const joy=$('joy'),knob=$('knob');let joyId=null;
 function moveJoy(e){
   const r=joy.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
   /* when the game is turned sideways, screen axes are swapped */
-  const turned=innerHeight>innerWidth;let x=turned?dy:dx,y=turned?-dx:dy;
+  let x=turned?dy:dx,y=turned?-dx:dy;
   const len=Math.hypot(x,y),max=44;if(len>max){x*=max/len;y*=max/len}
   knob.style.transform='translate('+x+'px,'+y+'px)';
   input.x=Math.abs(x)<10?0:clamp(x/34,-1,1);
@@ -347,15 +489,51 @@ joy.addEventListener('pointerdown',e=>{e.preventDefault();joyId=e.pointerId;try{
 joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)moveJoy(e)});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])joy.addEventListener(ev,e=>{if(e.pointerId===joyId)resetJoy()});
 press('punch',doPunch);
-press('jump',()=>{if(P.y>=0&&P.ko<=0&&!chatting){P.vy=-320;P.y=-1;P.air=true}});
-press('fury',()=>{if(P.furyCd<=0&&P.ko<=0&&!chatting){P.fury=3;P.furyCd=9}});
-press('speed',()=>{if(P.speedCd<=0&&P.ko<=0&&!chatting){P.speed=6;P.speedCd=14}});
+press('jump',doJump);
+press('fury',power1);
+press('speed',power2);
 $('talk').addEventListener('click',openChat);
 $('play').addEventListener('click',()=>{mode='loading';loadStart=performance.now();$('menu').hidden=true});
 $('ctrl').addEventListener('click',()=>{$('menu').hidden=true;$('controls').hidden=false});
 $('back').addEventListener('click',()=>{$('controls').hidden=true;$('menu').hidden=false});
 addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('blur',resetJoy);
+
+/* ---------- PC keyboard ---------- */
+addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(e.code==='Space'||k.startsWith('arrow'))e.preventDefault();
+  if(k==='arrowup')keys.up=true;
+  else if(k==='arrowdown')keys.down=true;
+  else if(k==='p')doPunch();
+  else if(k==='f')power1();
+  else if(k==='s')power2();
+  else if(e.code==='Space')doJump();
+  else if(k==='t'&&mode==='play'&&!$('talk').hidden)openChat();
+  else if(/^(Digit|Numpad)[123]$/.test(e.code))answer(+e.code.slice(-1)-1);
+});
+addEventListener('keyup',e=>{if(e.key==='ArrowUp')keys.up=false;if(e.key==='ArrowDown')keys.down=false});
+addEventListener('blur',()=>{keys.up=keys.down=false;resetJoy()});
+
+/* ---------- change cat and language ---------- */
+function changeCat(){
+  if(mode==='play'){endCombo();P.fury=0;P.speed=0;P.trail=[]}
+  cat=1-cat;const s=cat?PURPLE:YELLOW;PAL.y=s.y;PAL.d=s.d;CAT.splice(8,4,...s.rows);refresh();
+}
+function refresh(){
+  const set=(id,k)=>$(id).textContent=tr(k);
+  set('play','play');set('ctrl','controls');set('back','back');set('talk','talk');set('jump','jump');set('punch',cat?'bat':'punch');
+  document.querySelectorAll('[data-do=cat]').forEach(b=>b.textContent=tr('change'));
+  document.querySelectorAll('[data-do=lang]').forEach(b=>b.textContent='🌐 '+tr('name'));
+  const col=(title,list)=>'<div><h2>'+title+'</h2>'+list.map(tr).join('<br>')+'</div>';
+  $('help').dir=AR()?'rtl':'ltr';
+  $('help').innerHTML=col(tr('mobile'),['move','btns'])+col('PC',['fwd','kp','kf','ks','kj','kt']);
+  if(chatting)renderChat();
+}
+document.querySelectorAll('[data-do]').forEach(b=>b.addEventListener('click',()=>{
+  if(b.dataset.do==='cat')changeCat();else{lang=(lang+1)%5;refresh()}
+  b.blur();
+}));
+refresh();
 requestAnimationFrame(loop);
 })();
 </script>
